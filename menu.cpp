@@ -32,12 +32,18 @@ int main() {
         cout << "5. Reset machine" << endl;
         cout << "6. Exit" << endl;
         cout << "Enter your choice: ";
-        cin >> choice;
+        string line;
+        getline(cin >> ws, line);
+        try {
+            choice = stoi(line);
+        } catch (...) {
+            choice = -1;
+        }
 
         if (choice == 1) {
             string filename;
             cout << "Enter program file name (e.g., program.txt): ";
-            cin >> filename;
+            getline(cin >> ws, filename);
             ifstream file(filename);
             if (!file.is_open()) {
                 cout << "Error: Could not open file!" << endl;
@@ -49,31 +55,32 @@ int main() {
             cpu.set_halted(false);
 
             int addr = 0;
-            string hex_val;
-            while (file >> hex_val && addr < 255) {
-                if (!hex_val.empty() && hex_val.back() == ';') {
-                    hex_val.pop_back();
+            string fileline;
+            while (getline(file, fileline) && addr < 254) {
+
+                if (!fileline.empty() && fileline.back() == '\r') {
+                    fileline.pop_back();
                 }
 
-                if (hex_val.length() == 4) {
-                    string byte1_str = hex_val.substr(0, 2);
-                    string byte2_str = hex_val.substr(2, 2);
+                if (fileline.empty() || fileline[0] == ';') {
+                    continue;
+                }
 
-                    unsigned int val1, val2;
-                    stringstream ss1, ss2;
-                    ss1 << hex << byte1_str;
-                    ss1 >> val1;
-                    ss2 << hex << byte2_str;
-                    ss2 >> val2;
+                string token = fileline.substr(0, fileline.find(' '));
+                if (token.length() == 4) {
+                    bool valid = true;
+                    for (char c : token) {
+                        if (!isxdigit(c)) {
+                            valid = false;
+                            break;
+                        }
+                    }
+                    if (!valid) continue;
 
+                    unsigned int val1 = stoul(token.substr(0, 2), nullptr, 16);
+                    unsigned int val2 = stoul(token.substr(2, 2), nullptr, 16);
                     memory.set_celladdress(addr++, (unsigned char)val1);
                     memory.set_celladdress(addr++, (unsigned char)val2);
-                } else if (hex_val.length() == 2) {
-                    unsigned int val;
-                    stringstream ss;
-                    ss << hex << hex_val;
-                    ss >> val;
-                    memory.set_celladdress(addr++, (unsigned char)val);
                 }
             }
             file.close();
@@ -109,28 +116,32 @@ int main() {
             }
         }
         else if (choice == 4) {
-            cout << "\n--- Registers Status ---" << endl;
+
+            cout << "\n--- Registers ---" << endl;
             for (int i = 0; i < 16; i++) {
-                cout << "R" << hex << uppercase << i << ": 0x"
-                     << setw(2) << setfill('0') << (int)cpu.get_registers().get_register(i) << " ";
+                cout << "R" << hex << uppercase << i << ":"
+                     << setw(2) << setfill('0') << (int)cpu.get_registers().get_register(i) << "  ";
                 if ((i + 1) % 4 == 0) cout << endl;
             }
             cout << dec;
-            cout << "Program Counter (PC): " << cpu.get_pc() << endl;
-            cout << "Halted Status: " << (cpu.is_halted() ? "True" : "False") << endl;
+            cout << "PC: " << hex << uppercase << setw(2) << setfill('0') << cpu.get_pc() << dec << endl;
+            cout << "Halted: " << (cpu.is_halted() ? "Yes" : "No") << endl;
 
-            cout << "\n--- Memory Status (Non-zero cells) ---" << endl;
-            bool any_memory = false;
-            for (int i = 0; i < 256; i++) {
-                unsigned char val = memory.get_celladdress(i);
-                if (val != 0) {
-                    cout << "[" << hex << uppercase << setw(2) << setfill('0') << i << "]: 0x"
-                         << setw(2) << setfill('0') << (int)val << "  ";
-                    any_memory = true;
-                }
+            cout << "\n--- Memory (16x16) ---" << endl;
+            cout << "     ";
+            for (int col = 0; col < 16; col++) {
+                cout << " " << hex << uppercase << col << " ";
             }
-            if (!any_memory) cout << "Memory is empty.";
-            cout << endl << dec;
+            cout << endl;
+            for (int row = 0; row < 16; row++) {
+                cout << hex << uppercase << setw(2) << setfill('0') << (row * 16) << ":  ";
+                for (int col = 0; col < 16; col++) {
+                    unsigned char val = memory.get_celladdress(row * 16 + col);
+                    cout << setw(2) << setfill('0') << (int)val << " ";
+                }
+                cout << endl;
+            }
+            cout << dec;
         }
         else if (choice == 5) {
             memory.clear();
